@@ -211,6 +211,8 @@ shape. The label, the canonical form and the signing are the same. Every
 answer carries the `v` of the request it answers, and a version 2 `result` can
 also say `at_top` or `at_bottom`. The largest legal version 2 request is 598
 bytes.
+`tests/home-control-vectors-v2.json` is a byte-for-byte copy of the contract's
+version 2 vectors, the same bytes the device's own tests use.
 
     control  device -> gate   v, kind, from, t, id, entity, action, value, sig
 

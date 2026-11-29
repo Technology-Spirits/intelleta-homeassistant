@@ -1,0 +1,89 @@
+{
+ "about": "Test vectors for contracts/home-control.md version 2 (cards 980, 995), made 2026-11-29 the way the version 1 vectors were: two throw-away RSA-2048 test keys generated in memory, their private halves discarded, so only verification and canonical form can be tested from this file. Version 1 is in home-control-vectors.json and is unchanged. The scheme and the label are version 1's: RSASSA-PSS, SHA-256, MGF1 with SHA-256, a 32-byte salt, over `label` followed by the wire bytes up to but not including `,\"sig\":\"`, closed with a single `}`. A gate must accept every `control` here against `device_pubkey`; a device must accept `taken`, every `result` and `refused` against `gate_pubkey`. Every entry of `refuse` must be refused: `refuse_signature` is `control_level` with its value changed after signing; `refuse_wrong_signer` is a well-formed version 2 `result` signed with the device's key; every other entry is signed by the right key and is refused by its shape alone (a version 1 action in version 2, a version 2 action in version 1, no value, `up` with a value other than 0, a value over its bound, `at_top` in a version 1 answer). `largest_legal_sizes` are the bytes of the longest legal message of each kind in version 2, computed by serialising the longest value of every field.",
+ "label": "aqm-home-control/1\n",
+ "device_id": "aqm-A1B2C3D4E5F6",
+ "device_pubkey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1bJ5zmodGQin32OsDAp1b9RalS5GTL/RXTZX3A+Fr1cu/tLkNx5eYtOKfFzkVA5Thkcfkgx6LCWjMC1pL/J/PJbKnTxefyhJZVx94WJ23tsn5oHKc9nD/DY/bCz9Guj7iGKgabtqKE50yJBqah9D8aHbXL8Avyh2MN5YoNyD8GgPWkSB2DEzJYdFMqxXjbl73pd+EZFqDsZSzkP5Rpv4i6/dnQQx/DwEFmJR/wF1l9yjYyDE4rGS5IeEXAnjU+IXXhehWrNqstv0/0FNMjk7Gvcp6XGkd/zabqmIuB4RUavA8u5r0p6rbSgKp+qd/DQ2U3hLg+cMRQuN3OqNkz3PcwIDAQAB",
+ "gate_pubkey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwk5yqEDspn7gKtwAGqv4MYSs8vP8uGzrs6hra6791di1sZWhEigtdRvy0SJr9af68ANttRxnTAFuxhcVZR7ncZaOV4e9Gq4qadbOCuNBnMVM5SdrzFPGdIzNhA8DpzjoJcJTJiZzNuU58cIpyiB3y7xbFG5wIr4w4mTkyQIi0lESmmnB84ZFaCKWv/TNHSOTAAANQyaOSJx+Er8zjrnxKoP586MHHhH6PiClmEjriyXMi1Y/l+M2h00bTIdfBqwqafF6WpKeqGSK+M0cuD3dCXSVt1aLpWXXq6BvvI5tt5AEEyhV1HCHXbUD9wNP3zteqwWY+p/TOgnvGtuN534uMQIDAQAB",
+ "messages": [
+  {
+   "name": "control_level",
+   "signed_by": "device",
+   "wire": "{\"v\":2,\"kind\":\"control\",\"from\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000000,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"entity\":\"light.living_lamp\",\"action\":\"level\",\"value\":40,\"sig\":\"fQDFeNLYsP5yey+Q0S81uCJ6ELlru3hoEc//Sxr0pAl4ZbnKp5DetNpvjNtWYHy8rJUMgGVqd75h22XOmLZfQmt7gWLUP3/O8UqIv/s0R2ptoWhyWE08W7+L2l/HJE4D/uXJDDej5HxBGwEVe24F656WTYx/kMQngOzx11zeQv91tbagWX4T3SlvhCnHU7IS403DSoVdv4xlFNCQTpkPNUi7rR88sEI6zuGv286AxlqpR71HQon/8WEaXQqHdED3Wd3bbY1E9ClA4hxXZLlIdE1S+DylwWn0i+F0FBTbGU1RXo2wv1XAnc03EdKPkFaqUcJNAt8bxlNNDYwlg6EYwg==\"}"
+  },
+  {
+   "name": "control_up",
+   "signed_by": "device",
+   "wire": "{\"v\":2,\"kind\":\"control\",\"from\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000000,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"entity\":\"fan.bedroom_fan\",\"action\":\"up\",\"value\":0,\"sig\":\"g7xx88223zf3akYXSYKqCeb181FjC6qm1FTnhHm451xhkFcc2x5FCaWgC58UYb4AggSj7ugHanOp1RYgC8Y7NU+l6rrWrz+b+W8laNBXKXIOPqfHXfk/LIGimhdxmSuxSBrDh8TUhxc+YIaHHHNo08dsygsVhBFePRcRvrHh6im9SheYOzlOBYadQchBUQxOrpQI3Yl0Dgg4Oj0hDPmuj6m3EdsbID92pyWBNB1aRrxFYJiuNOlBJGBHPsB2+itPTrFx4RYIc7TlGixVt/pVq3TxPMUsiGkCTH38scuZ1hZB6Y7LfL62BPBG2S2ML0//P5ozPKHvC0ckFS/H3f0kWA==\"}"
+  },
+  {
+   "name": "control_down",
+   "signed_by": "device",
+   "wire": "{\"v\":2,\"kind\":\"control\",\"from\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000000,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"entity\":\"media_player.kitchen_speaker\",\"action\":\"down\",\"value\":0,\"sig\":\"b7toXnRCoTH2YNu5B/c8se/t2qFsmHUwM5uheHR7FHooyz40w1jy8MTB0c+eSo/71gCm2t757wr2AEpDeJoRq2+Jm5igpB6QdDoYAgJN2QWJCuc6SCl/hecyD3VyArAhqYKYW3Gc9BWQyZ3IwXTTUK6AG8NVWrmOTGVBe/z9zgz6AnBtXMeGfT2WGnOjZ6649vrY//dq+UYN3Zx/g0rKzZHiXz1fWS8lhi7kfsX6HhFIsmXJTHXNokIcHg5tz8sEcosJC/5LH6PaUldmK0+lzUXd2PikhHqPDJqb/QdvTKlspopH7aeXyJBK9wpu+3er2vWecgCSrhUKDEoGvZVQjg==\"}"
+  },
+  {
+   "name": "control_temp",
+   "signed_by": "device",
+   "wire": "{\"v\":2,\"kind\":\"control\",\"from\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000000,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"entity\":\"climate.hall\",\"action\":\"temp\",\"value\":215,\"sig\":\"CebCxCbkb9Mr6jr1dd4KFLai8XSHkHg4p1LB5DrxYDcTu+FifanLlv2UnxMPe/A6vPr7a2R8QWiwtXufzJFjZ9o5twEbdg9NxlDqXb6ZXBwKVq7kfBHZ2Rn+54JBWsoAHuS1jmgNm/4dqjmzD5jlvMIvrTPxU1ScMPdUDnV3K4pm9qBMFhPhbynJ0jK1LMW6B/4C1WK/zIL0gqy5H3Rdutp+H50oOaP9W1+M5WBXQpAGIBis/QljoZrUUST4279ouxpxkbH5qQalR8+BfEDB5LOZujJOCOzxCzwJ3HyHmZknAL6bWPYxiod4upD1KYDVMZuMCxBHtNdCRM72tvlK6A==\"}"
+  },
+  {
+   "name": "control_color",
+   "signed_by": "device",
+   "wire": "{\"v\":2,\"kind\":\"control\",\"from\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000000,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"entity\":\"light.living_lamp\",\"action\":\"color\",\"value\":10,\"sig\":\"A1mo4oLU/WvviteLRvkRS8G2AcIhfi+XbTA3IsxF35JiNxngaEAAYQTqVQPcdfgi959wY5AmTg8cntvDxk26Oqa1F4s43NONruy+pagGWWONclAv2Q3nxMdbhadxg+9przG0gMQsvcbcK5eGhmqCKhGwbfjZ3eEN/ywCQMWiVUXuva+Ebudfy1hqjblHYS1SN98/RxAaO0H8tKbYhup44biJnTLpKkkHCtqmIgdb7Q8sgdXHmzbOnvP9A8Y7thUkoi7CDd/LAFdi6TLsdwC5Oehv+XAONBKxrHZ2Iou+HwLbV6ibiHsUxq5k6Di9G99+PWPT8fgLwBgWDqBAzXDF8w==\"}"
+  },
+  {
+   "name": "taken",
+   "signed_by": "gate",
+   "wire": "{\"v\":2,\"kind\":\"taken\",\"to\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000040,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"limit_ms\":8000,\"sig\":\"qo6U2jwqvsCsTeb49qsAmdifZNudu44x7Cf1HJXhy7uz7cpZJ0M2aESH2060j2UFVdOBNNxyrs+fV5ZTa3zyET+56FA4DI6/z3lfki7lHBDCpHEIBiJKfKASZFkgnVjfV5egsI5AzzgD3Rk66O/SJHoYe49kgV/cvUemMPGKDhzfwt8Hdd9OZvPBByVpE1xt9lb4yklyVa1Ws366iCmr1GpBzTLL7F0L350kY7HOC7dJzfGSzTIklyqC6I2ytyQFZP2mhbSU7eVfVT8bkrT6sGetRHzA89neYPsWc40QTp4em9jvm8IZxujeI01hTf12Sd58aEHZLZFqLPg8KLhfJQ==\"}"
+  },
+  {
+   "name": "result_changed",
+   "signed_by": "gate",
+   "wire": "{\"v\":2,\"kind\":\"result\",\"to\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000900,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"outcome\":\"changed\",\"sig\":\"pvXcBmaGRfWFOSZf5VVYlHRAZjJ3YA7i2heA9ry/kLFYu7zGOKuC5dR23ay8s3kQh0TadnnDRZKLddfPFz3j+WbYbcePu119DJfKMTvY0qwIGWNYz1Yxd7mC6l5o/TkN51/x9Q5DAWFVTwgmta0tTAgdIL4FI6yWuobrRjnOi3dssg60wW3PRpPZKtxZOoi4bPFbhdz+kL/RWWvJNMmV6eF/9lMeGnJzgfObc29y1jgjauBCv2qK8OiWo2FR3MXIvxS+xtMIGLZzzeEUkjH/JKdI6EOiqz3cSzFQQe+1XULVK66+EPC6LeHfspIFk1oMKzYaJ9uDCx5IBavbfgOeQQ==\"}"
+  },
+  {
+   "name": "result_not_changed",
+   "signed_by": "gate",
+   "wire": "{\"v\":2,\"kind\":\"result\",\"to\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400008100,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"outcome\":\"not_changed\",\"sig\":\"ds8MKkfo2qNl7OcCEvZEeknWvJC1crZOG2CJ396ReUrre8pNBLHjOM6/IcKcm5psh3ODKaS83BaHpby05tS0fcgy93yNgHkv7pRfkCF4+AZpS246xt87H9h78kx10yJD0+yhYtqq/tXQ28aGChR+b0MCwfkXI6e+xvffTJS09rUp4k2cOHV3i5r5F2WmRZeypVI+FtzwS3SvSgIsH+iTCL9gZ0bLFO0gvx5NyehLLUHhG2HcTk+l/W+jRwhN/kpWTSv81A6u8v/lrwg9jIFG0Svc4OBvQSBy7+y2egNR1q7qDsvVwrAURuQww+FRt/B522p1kovLKEfEXstJ9j8ZPQ==\"}"
+  },
+  {
+   "name": "result_at_top",
+   "signed_by": "gate",
+   "wire": "{\"v\":2,\"kind\":\"result\",\"to\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000050,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"outcome\":\"at_top\",\"sig\":\"vHLGeUT1qrrAgZQG8LZH1sFj8UHCN69QDfprxSLR+trKlwsvND/aqEkYMnF5gLoVoByMU2oncY4rSGnqyA0JZPfDwxokbriQ3k8gg0h34Y9McejuIhchtslm62avr/Camy9UzJe4ynz0e2rmnOSqnF9dOAutW8igoKyP/0PpHBThm9BRvrcCsF5F/B+418Ygf/0xQpJDhKPY/Rb8A9l0v3R8W5sDNokz83AxkHNB2X3Um+8hdDD7Nfucm2jIc4TpgwaxlvCy0YA/BOtNpXA0z65UZgskiJ13jlFwfY2YjJBNgbB5+pi3f4v9QPTbaMxQ8sZuAeZm23/BQteFsTFlHg==\"}"
+  },
+  {
+   "name": "result_at_bottom",
+   "signed_by": "gate",
+   "wire": "{\"v\":2,\"kind\":\"result\",\"to\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000050,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"outcome\":\"at_bottom\",\"sig\":\"HHQJP91ySLlQh7E+qMSvUOEQ05jT2uCiRLaXNgFwdB7uxXfcbkcKCnRjdZYl3MV7MzQtrrZ6lYOgfHFRi1XQYh24QLfZw5hFbjVxoiNzvW2ixfC/iVsou8m8bGpe0/ClX6pZVV+2wEiSp/L93eL/Mk6yQ3ZA0KMofCOadMhzPspY7L+Nvd1V8ct7jJ+fgWU9AcsSYv3wVSj/s2Hd0jz/ieFD+HHNENekPKaguyJBu8cDJ6fKJNZm8OPZXSUiaD9GytitERs9h/Yr3o56v5KCxWiAEZEhJsSV0DVeglcdpjNZiQxcvvB2LhihaLnnvVk78SYK/QL7PwatLXia6Whh1w==\"}"
+  },
+  {
+   "name": "refused",
+   "signed_by": "gate",
+   "wire": "{\"v\":2,\"kind\":\"refused\",\"to\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000040,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"why\":\"action\",\"sig\":\"QauHfObM9qKL7wIXOE0qTe15UQKlFlJBfJOpcutJoZndRTb3g/UWMMgBEF22JEfj763pkkrt1TmyAzJBEgSNUy4+w3FpSx7+bSzKhF8WUlMVQPXyEf3ADSKctGwxW4vanv0uBHVZSR4M34Nxf3qqPanyR9fJlBCfszQrIRTqaMemVYKaMKXhVDc+xijAt4ZUrB60dRchaDgo1y+mT/5fc16PiTIDi8BtIRaEoA0YOKgxN26Xe2jHzo3fm50xSE5Og0keQy8ap9/sa670NvsdYbXGmbRiQukEUQyYxLx0lP8oSvMAFbSbAIpzppqrpK7iw42XvpN4oZUfgjtHL1h7Nw==\"}"
+  }
+ ],
+ "refuse": {
+  "refuse_signature": "{\"v\":2,\"kind\":\"control\",\"from\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000000,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"entity\":\"light.living_lamp\",\"action\":\"level\",\"value\":100,\"sig\":\"fQDFeNLYsP5yey+Q0S81uCJ6ELlru3hoEc//Sxr0pAl4ZbnKp5DetNpvjNtWYHy8rJUMgGVqd75h22XOmLZfQmt7gWLUP3/O8UqIv/s0R2ptoWhyWE08W7+L2l/HJE4D/uXJDDej5HxBGwEVe24F656WTYx/kMQngOzx11zeQv91tbagWX4T3SlvhCnHU7IS403DSoVdv4xlFNCQTpkPNUi7rR88sEI6zuGv286AxlqpR71HQon/8WEaXQqHdED3Wd3bbY1E9ClA4hxXZLlIdE1S+DylwWn0i+F0FBTbGU1RXo2wv1XAnc03EdKPkFaqUcJNAt8bxlNNDYwlg6EYwg==\"}",
+  "refuse_v1_action_as_v2": "{\"v\":2,\"kind\":\"control\",\"from\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000000,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"entity\":\"light.living_lamp\",\"action\":\"on\",\"value\":0,\"sig\":\"PU5WXWrRwdrSbiwwYePRIvaCcXZlU5i3rDWJqBx59NFIHlc8+2uJ0H75iDfiyiByjytd1FCv7/2pUEXjoot7MDKq9MlYG+FoiEj+ZJW0oW8ss3Y/S8c/LuFIy2xczsv7YLN1lQ8pivDwGPaPMtEJ+6VSvNR9hmk926fFDEyXPgXb8hRn3NZYV3TwTKegWW9P53pPt2AfMpuD7yW2JrxLZ4ci+ayk/upqhKBNglnpTTufhmRLBV4a2fgWXVJQ8a4FPYJDt7TZgpeMIs7/Lsg75lERepGdLNtkwAjtF2y8RRBzYabhonBsADF62YAQOF4ukhiokujoQdCCkx29Q9mI+A==\"}",
+  "refuse_v2_action_as_v1": "{\"v\":1,\"kind\":\"control\",\"from\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000000,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"entity\":\"light.living_lamp\",\"action\":\"level\",\"value\":40,\"sig\":\"lkllz/FmIzxaERdEpUjWT8CJ5b52s/M69msSU+Tpb4fn/OLCOQswbTeEBpgTavSNChclngaSCfRiXn49ND3hLUGKHXG6/HbJhOV+XCoOBUXxHHXFY742BXhPemX68Wx+sZOdut92lRrWlj1DMk8W5OIyJL8MjywqkLkQylLsxrDN0HLc0JAyQxmtBg4lN9dKX41FQXC+EjzFpwizUjTNer69ipYTn0tz1C1+JsF0/mFxYk1tOft8Y1YzD5cDR++v8+YkeLG6elK+Gcd18G5xj3mgcHfnFH543ilVEUAK4xNdiW5Vgw3VzwHxp4XeZ4OnPIH5FEWNOcd2GwL3GnD7WA==\"}",
+  "refuse_value_missing": "{\"v\":2,\"kind\":\"control\",\"from\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000000,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"entity\":\"light.living_lamp\",\"action\":\"level\",\"sig\":\"dfMku+fdR2M4Re/Qe+ZvNmapnwiXN8+g7mcOvSNNy6ukOU3myKqqQqMJu84xOogpJjRxpW0HS4GW82E+fY2JwjzxwD8pmVlXbCnUMo5rPsS5aFm43koEcTXJYmCX3uI8/bW252GouhTiSX9KRWD1Ak2C/lY++I0Ip+IIB51uMhNjmSbzpgQZohK0CsDbFY5tQ+rTwlzNFmP7dGDqkTcqH8QRqpJgVMV6FiqAKumoy4ip7dD1+tPAulGtGYbXetmHmB9o7i7Hzv7hohtwufjUwSuvzXpB4SDIUhco4X5PQ3UmRw9g55nlMJ66c3qNtVToT2PZsbKR5z26XOpTwYpdcA==\"}",
+  "refuse_up_with_value": "{\"v\":2,\"kind\":\"control\",\"from\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000000,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"entity\":\"fan.bedroom_fan\",\"action\":\"up\",\"value\":5,\"sig\":\"KUKirpowknjgvvzK5w/Hf3aAdJkpDc1+9LMKRlaM3qExM7PtWAL8KiJcXa2rmngNckvC7dJLyJ5K8j+El5V0f6alBVneDlsKXWs4H9NDGaJGyHeaFHFwukg62NbDzni0J8hp3j4D1SGAm9GdSUXkTZKWbAOcpMsy1K0oL87UIXRwrCF6q2huU+eMVEzup/wOzEwMZW02Q9SOF8JzRB6IXbxQvqX0c6euiUJci8aQIvUJmefrcWXCYhklqdLaJoJPQovyadHHo0LW5lxwImqGOGuV6Kugdp2NhpZi2vUyKbzsZOWdeFxAv+QaHEfra36qIPx4w/hvZs6EjEoAbmDuNw==\"}",
+  "refuse_level_over_100": "{\"v\":2,\"kind\":\"control\",\"from\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000000,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"entity\":\"light.living_lamp\",\"action\":\"level\",\"value\":101,\"sig\":\"I9yiVY/ZvTneXpjLGAJjLtj15amNilN1siK8Way1NNJJTDlXlNQsSIpNf4Pj9hDQGd0m+QMSrbv6J2mYKJkD2/S+M7ZBxKOplUh88YmWcvmt+Y3TDVa9RHImP/0tSFeji/ZNpl73Ios8FO8ky62Y9U0fGMY2sJyrZFcEuLNaP4XwmAktatGD0iOchrPK9CKB/gQ8rqz8hIKV7kSR0oaIKXHseBFL4OAHIimUMGHj2R2K25BP8ZBTh4BlugYWGLX5tvbz3iYribMHBUBeY3TEI7Dh76aCD4VwjdDhFwPKQa/rsWe2cAgYWzIrpQ7I5laQytE/Sv3DJ7LSw+RLDsCkuw==\"}",
+  "refuse_color_out_of_table": "{\"v\":2,\"kind\":\"control\",\"from\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000000,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"entity\":\"light.living_lamp\",\"action\":\"color\",\"value\":13,\"sig\":\"oKivmzhId0g7wtEZQGY9X9sApJMwhVQuTCJj0djc4yuIeTDlhK5nVYunYF6ZWOrTApqqeghkCci/rNfivLtpLFaSIBL/0utxtlYDEDUpJuuP8kDAGIM/2p71Q71vBNm5igne4o9JDLGQUYGjFx4ccmNBuE2sWKzLbQxyHd7cZFLpKfNfCluU3w4cCWFLGhJVK7P8eMmTYIhKkvtFAVaMTdK7z7dVZU6NuO4H4OxcT5O7xGvLzlMjOxyGoGpZplEX+3SIoYU8wYBVtbriYiOPEkuF33Ql/yO4s+KvYKJ0wUdx6xLiaQI1JiYIibUDaoICrPHXHy9jRo7AF8aYr4RBVQ==\"}",
+  "refuse_temp_over_1000": "{\"v\":2,\"kind\":\"control\",\"from\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000000,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"entity\":\"climate.hall\",\"action\":\"temp\",\"value\":1001,\"sig\":\"kPYD64YaUu5eDfnJ3auTlGCoHVgiWzKr8ezvyYwHrz0d9Bz5Va/b/sdGMnB57fPxrLTgTweT2XSj881P1xFQUAPvCmq2tYqHepW5A0QKGgAET6AITaZZMyzIfqTdOhOmh2vw6AxbVKS/qXcJRNfV1oqOGkjoq08gDBVV9+dEf5wK4JZCR0/BYvLF83XxOybFBdYfg8Uq/MuxoRStfHr4iGbbxA+t8bTxu1wTQw6CSnCboR9/VEgLqFd8yyJ9UMb4ayYG0lzQe4uacW31WmPMED2n5nYPF1Ok5fqlW8rG+RAZKa4P5vv7b7//Wgvgd5JxhKMZwJArhCNs6oOAXHub3A==\"}",
+  "refuse_at_top_in_v1": "{\"v\":1,\"kind\":\"result\",\"to\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000050,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"outcome\":\"at_top\",\"sig\":\"Uwazpd56IdswVuF+I/1L6Ttfg2gVxYGPyEngFOmTC0/XshcLnJ3lI3OoyLbut8NbfJpKxij9ZZiDDZnSKu2hvwmk69A7iJ11XDYhJotxxrUboIjJ1YOQZYRMtikVkwwiVctJFs9I06B6Z6HSGNcDnY3UGkjWvzQa0f+qZsV0Ge4c9nWt2cw/DEzX0LBrlPYPMDR+0f4GcS1c7NwTQLfM8j8EcfUnIPSycQNrY+yTZ7HN2NZTgPqw5AwbDshCDCoIC4rlAkCnMzcnSFw0haB9b+OSS96srmKESvU5Er4ndtJuiYZDJJvNWXzMYm1Z+8zhWjKX9dMy2AknbkFi6lEFAA==\"}",
+  "refuse_wrong_signer": "{\"v\":2,\"kind\":\"result\",\"to\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000900,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"outcome\":\"changed\",\"sig\":\"eTameSIIOqSsbCHkQ38rdiVJgWCYbEVEwyb4zEXlJP/wFVSNVANhs0YEns40+2qJ7g+JYWIHTwBvU6CNLYHIJDqRVij9G7pisOwqKFrgy3iIlsO0Bzvey+PIBnr0RKHoEnPp0ufzrARjI0kgOdLLqXXhzuoS1l25NLACAgi4ixnDjRtUcUD2cBNUad2rGZ+zpMraOniQ6zUN4xIvDOtqhnUT2E3Yj/27paEiPaDTjRaukAUQGLvPzoUcX5JqpYvXVA1i9Zvt9JFJlJn1pAj5M4DoL++WUMzliWmwGcTCsaLleMi+Caj5chsjZId/DQUW4tUHbto3Aemgw+FFpcmG3g==\"}"
+ },
+ "largest_legal": {
+  "control": "{\"v\":2,\"kind\":\"control\",\"from\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000000,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"entity\":\"light.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"action\":\"level\",\"value\":100,\"sig\":\"QiY22ZRQ8nzUEzm5XXBFUcxQieRq4j9UeyvlNlc0obqktqCzPey6+HDTZbmE464seGBZbM/iP9ErMjFwy22EMhtVXs9u9vyPUQ7d14YDh6gtbRX151Rl8le9hBdavhlU0WBtbznnHyedABtxPrHJEJ3ryi4JUDDbNOM40O85saWrXrH0i14/USmyr3Dqp2q3krkyVHTZTA/AS1AWz/8AafmPmVaIFaPLgt3+U66Qm8B4TIZHLLvWbAElORDcLlqbQmGw/w/5ZP2/hI+lcDkAiqmKWxWeu94+1I5tn5MmtitdOQ+AZAVC3c0BFP2uy6OE0/7R/SlejTuifn+lmy//9A==\"}",
+  "control_temp": "{\"v\":2,\"kind\":\"control\",\"from\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000000,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"entity\":\"climate.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"action\":\"temp\",\"value\":1000,\"sig\":\"nnT8hP0YDfseSB7kXOFi4iZqFCg27rInjr0ZoLu+0XdIqZdFLypbUvcBGjCEaxhZQJLvFLUnvY22Atm4kE2J36EB98YWWAcYugareiRDMrL9jTVdHkZ/K21sh03NLGpjv2tzX+f3PgZTTk4PLk0vZE3N4bww01A2FAhtpWVm03VqxEXcjQ2A92+Tbm9zfVEwEb4QBceAgi2/WaQe0SCP/r7tdPzD1EccT5VFLOtcuhP6GqXpJbYRh30GlWGN8EEGnDgTEH2GGH7UaugTAaSFbnNT6prQmG6eqSWM/sWVSPWfGp5MiBKdQWGGQX2sfzDcLc938jngx+0QMDtJ4He+kg==\"}",
+  "taken": "{\"v\":2,\"kind\":\"taken\",\"to\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000040,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"limit_ms\":30000,\"sig\":\"aOM6RN/n+oquPW0CCzuAYiCYJThgSz94nZDb8DCsyFiuALxme6ZO+XKaFamlFVpz1OkaO+HfgU9/+t4/WlkyV+J8S21nDTmhzaakdO5inE0ObbBnEFmReFXot3YOFTB7+nYjSX1upTO/udasIzAcYlga4CqsSCvytyYHi3l+ffA98uJGBX5rQWDdUD20lpP50vS5sDUhPtndNhQA4v3JuWLuPX5pagKI43ZRbH/XEc1ckhpR/iNFfpIuE9+Bj011wl/8Ba7HjgYTss5gXSLrOIOsO+tBcfzWr/cTLOi+dValCyHUTC9gwRvqCVQnoonYSfye84PcdBvd6FQegIZdpw==\"}",
+  "result": "{\"v\":2,\"kind\":\"result\",\"to\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000040,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"outcome\":\"not_changed\",\"sig\":\"KmRFKcx2QRQMWbbmHJWeEA14+QoREAu5Hq+DnGKaMT6jvbO4tIeLi3SBlepCQNgGsY2wE3oQYF8T6J8Qu0XUJawTaYi+0dNd88nd2Ba9EW1it4BVgphnFPQv3PttQCN4r/3pDYNOXGYDOMoRaxWisKJ1UqlkAVLUBvO7BLn+pIsAzA/SWucdVTKblx3kd8coNNZYyGAiaHyZZQbeMvWT5O6+aKvOKimCqSpu6j3v6MYDTud2uCZBGvmPbVJUhZupjFW47a2TBvZGulZa2NaK9JN4PyvRnbzm0NtSjVvS+1WU94srVyye3FGYGzXiSB3DeynVoIpV08mfmpIJ8gz68g==\"}",
+  "refused": "{\"v\":2,\"kind\":\"refused\",\"to\":\"aqm-A1B2C3D4E5F6\",\"t\":1764400000040,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"why\":\"not_on_list\",\"sig\":\"oSARwDfKXC64cJsuTYW/+vr+qbrNk3WJe1bnse6Qo9ok1Ji9gZ4nG85zHkuEC4Ac8bFzqUd0pxRpvTysvA7pVbrjixXY0hVGtFtiVvyAx4bkdc9r7yNBLd/i14Iw/LjGztWeW5VLy9CmVEwad71u4opiLM9gXW+sNjY+ZjcHMJRakvMxQxpyuWfjxrVyBaGrZ5Hb95GdJ/1t+SPwNg22t2RmuO0v7XjH2dQj1GAi6LsBVz2FPFCL3BJbd0uKObFl6T67sGlMBarviIi0CgtZ4Bf/pXwiurUp2mpnfp/tRDNpC+rJaXCQToKQULY7eL/icifDuaDnISFqG/vYwRobDg==\"}"
+ },
+ "largest_legal_sizes": {
+  "taken": 474,
+  "result": 482,
+  "refused": 479,
+  "control": 598
+ }
+}
