@@ -200,9 +200,51 @@ for `CONTROL_LIMIT_MS` (8 seconds, a placeholder until it is measured on a
 bench); a thing that does not get there in time, is unavailable, or whose call
 Home Assistant refuses is `not_changed`, and the log says which.
 
+### Version 2: a request that carries a value
+
+From 0.4.0 the gate also takes version 2 of `control`. It has one more field,
+`value` (an integer in shortest decimal, always present, between `action` and
+`sig`), and one of five actions that only version 2 carries. The seven version
+1 actions are always sent as version 1; a version 2 request naming one of
+them, or with a value outside its bound, is dropped like any datagram out of
+shape. The label, the canonical form and the signing are the same. Every
+answer carries the `v` of the request it answers, and a version 2 `result` can
+also say `at_top` or `at_bottom`. The largest legal version 2 request is 598
+bytes.
+
+    control  device -> gate   v, kind, from, t, id, entity, action, value, sig
+
+The checks run in the same order. At step 9 the thing, as it is in Home
+Assistant now, must be able to take the action (`values.py`, which imports
+nothing of Home Assistant); else refused, `action`. That covers a kind the
+table does not list (a switch, a lock, a scene, a whole device), a light that
+only switches, a light with no colour, a blind with no position, a fan with no
+speeds, a player that reports no volume and a thermostat with no single
+target.
+
+| Action | Value | Kind: what Home Assistant is asked |
+|---|---|---|
+| level | 0..100 | light: turn_on `brightness_pct` (0: turn_off); fan: set_percentage (0: turn_off); cover: set_cover_position; media_player: volume_set |
+| up / down | 0 | light +-20, never below 1; fan one of its own steps (`percentage_step`, else 25), never to off; cover +-20; media_player +-10; climate +-1 degree (set_temperature) |
+| temp | 0..1000 | climate: set_temperature, value / 10, held to `min_temp`..`max_temp` |
+| color | 1..12 | light: turn_on with `hs_color` (1 to 8) or `color_temp_kelvin` (9 to 12, held to the light's own range) |
+
+Colours: 1 red, 2 orange, 3 yellow, 4 green, 5 cyan, 6 blue, 7 purple, 8
+pink, 9 white (4000 K), 10 warm white (2700 K), 11 cool white (5000 K), 12
+daylight (6500 K).
+
+Changed when: a level is within 3 of the one asked (a fan with speeds of its
+own: within half a step; a cover opening or closing toward it counts at once);
+a step moved the asked way (a cover opening or closing that way counts); a
+thermostat's target is within half a degree; a colour was accepted and the
+light is on. A thing already exactly at the asked value is changed at once. A
+step from an end already reached answers `at_top` or `at_bottom` with nothing
+called; a target outside a thermostat's range sets the nearest end and answers
+`at_top` or `at_bottom`, never `changed`.
+
 Every request that is answered gets one log line (at info, under
-`custom_components.intelleta.gate`): the device, the action, the thing and the
-answer. A failed signature is a warning.
+`custom_components.intelleta.gate`): the device, the action (and for version 2
+its value), the thing and the answer. A failed signature is a warning.
 
 Keys and lists come from the readings' own once-a-minute read of
 `GET /integration/devices`. When the account cannot be reached, the last copy

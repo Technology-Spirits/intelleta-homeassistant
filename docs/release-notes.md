@@ -5,6 +5,20 @@ heading is the release's tag and matches `version` in `manifest.json`. Newest
 first. The text is a draft until it has been through the words review described
 in `maintaining.md`.
 
+## v0.4.0
+
+*Draft: not yet through the words review, and not published.*
+
+Andy can now set things you share, not only switch them on and off: how bright
+a light is and its colour, how fast a fan runs, how far a blind is open, the
+temperature on a thermostat, and the volume of a TV or speaker. He can also
+turn each of them up or down a little.
+
+Your Intelleta devices need their own software update before they can ask for
+these. Until then they switch things on and off as before.
+
+After updating, restart Home Assistant.
+
 ## v0.3.3
 
 Corrects 0.3.2. Straight after you pick a thing for a device in the Intelleta
