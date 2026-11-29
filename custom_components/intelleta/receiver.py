@@ -8,7 +8,8 @@
     last gave them (the readings' own once-a-minute read of
     `GET /integration/devices`, kept when the account cannot be reached) and
     what the customer shares on the "Share with Intelleta" screen;
-  * reads states, calls services and watches state changes for the gate.
+  * reads states and their attributes, calls services (with their data, for
+    a version 2 request's value) and watches state changes for the gate.
 
 ⛔ NOTHING HERE MAY STOP THE READINGS. If the port cannot be opened the error
 is logged, the integration carries on without the gate, and the port is tried
@@ -30,7 +31,7 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
 )
 
-from . import gate, sharing
+from . import gate, sharing, values
 from .const import DOMAIN
 from .share import async_load_gate_key, shared_ids, whole_members
 
@@ -72,11 +73,21 @@ class HassHome:
             return self._one_state(entity)
         return sharing.whole_state(self._one_state(member) for member in members)
 
-    async def call(self, domain: str, service: str, entity: str) -> None:
+    def attributes(self, entity: str) -> dict | None:
+        """The thing's attributes now (its features, brightness, position,
+        volume, target...), for a version 2 request. None for a thing Home
+        Assistant does not have, and for a whole device: it is a switch to
+        the gate and takes no value."""
+        if self._members(entity) is not None:
+            return None
+        state = self._hass.states.get(entity)
+        return dict(state.attributes) if state is not None else None
+
+    async def call(self, domain: str, service: str, entity: str, data: dict | None = None) -> None:
         members = self._members(entity)
         if members is None:
             await self._hass.services.async_call(
-                domain, service, {"entity_id": entity}, blocking=True
+                domain, service, {**(data or {}), "entity_id": entity}, blocking=True
             )
             return
 
@@ -89,7 +100,7 @@ class HassHome:
         results = await asyncio.gather(
             *(
                 self._hass.services.async_call(
-                    kind, service, {"entity_id": ids}, blocking=True
+                    kind, service, {**(data or {}), "entity_id": ids}, blocking=True
                 )
                 for kind, ids in by_kind.items()
             ),
@@ -141,7 +152,8 @@ class GateReceiver:
             return await gate.act_on(home, entity, kind, action, limit_s)
 
         self._gate = gate.Gate(
-            key, lookup=self.lookup, act=act, send=self._send, recheck=self.read_again
+            key, lookup=self.lookup, act=act, send=self._send, recheck=self.read_again,
+            values=values.Values(home),
         )
         self._entries: dict[str, tuple[ConfigEntry, object]] = {}
         self._transport: asyncio.DatagramTransport | None = None

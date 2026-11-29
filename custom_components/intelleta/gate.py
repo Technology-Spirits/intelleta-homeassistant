@@ -27,6 +27,12 @@ Both are RSASSA-PSS, SHA-256, MGF1 SHA-256, 32-byte salt, over the label
 `aqm-home-control/1` and a line feed, then the message's bytes up to its
 signature field, closed with `}`.
 
+Version 2 of the request carries a value (a light's level or colour, a fan's
+speed, a blind's position, a thermostat's target, a player's volume, or a step
+up or down). It is judged by the same checks in the same order; at step 9 and
+10 the gate asks its values door (values.py) instead of the table below.
+Version 1 is unchanged, byte for byte.
+
 ⚠ THIS MODULE IMPORTS NOTHING OF HOME ASSISTANT, so every rule here is tested
 on any machine. `receiver.py` binds the UDP port and is the adapter between
 this and Home Assistant's states and services.
@@ -123,8 +129,35 @@ LABEL = b"aqm-home-control/1\n"
 ACTIONS = ("on", "off", "open", "close", "lock", "unlock", "run")
 OUTCOMES = ("changed", "not_changed")
 
+# ── Version 2: a request that carries a value ──────────────────────────────
+#
+# One more field, `value` (an integer, always present, between `action` and
+# `sig`), and five actions only version 2 carries. ⛔ The seven version 1
+# actions are ALWAYS sent as version 1, so every gate ever shipped still
+# switches: a version 2 request naming one of them is not a legal message and
+# is dropped like any datagram out of shape. Each action's value has its own
+# bound, read and refused, never clipped:
+#   level  0..100   a percent: brightness, fan speed, cover position, volume
+#   up     0        one step up, judged from the thing's present value
+#   down   0        one step down
+#   temp   0..1000  a thermostat's target, in tenths of a degree
+#   color  1..12    a colour, by its number in the contract's table
+# An answer carries the `v` of the request it answers. A version 2 result may
+# also say `at_top` or `at_bottom`. Canonical form and signing are unchanged.
+VALUE_BOUNDS: dict[str, tuple[int, int]] = {
+    "level": (0, 100),
+    "up": (0, 0),
+    "down": (0, 0),
+    "temp": (0, 1000),
+    "color": (1, 12),
+}
+ACTIONS_V2 = tuple(VALUE_BOUNDS)
+OUTCOMES_V2 = ("changed", "not_changed", "at_top", "at_bottom")
+VERSIONS = (1, 2)
+
 _FIELDS = {
     "control": ("v", "kind", "from", "t", "id", "entity", "action", "sig"),
+    "control2": ("v", "kind", "from", "t", "id", "entity", "action", "value", "sig"),
     "taken": ("v", "kind", "to", "t", "id", "limit_ms", "sig"),
     "result": ("v", "kind", "to", "t", "id", "outcome", "sig"),
     "refused": ("v", "kind", "to", "t", "id", "why", "sig"),
@@ -144,6 +177,11 @@ _PSS = padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=32)
 KEY_BITS = 2048
 MAX_PUBKEY_CHARS = 392
 MAX_ENTITY_BYTES = 96
+
+# The largest legal version 2 request: a 96-byte entity, a 5-letter action and
+# a 4-digit value (temp 1000), or a 3-digit one with level and color. Version
+# 1's largest is 587 bytes; one more field costs 11 bytes.
+LARGEST_CONTROL_V2 = 598
 
 
 # ── The wire: canonical form and signatures ────────────────────────────────
@@ -174,18 +212,29 @@ def _body(kind: str, values: dict) -> bytes:
     )
 
 
-def control_body(*, device: str, t: int, id: str, entity: str, action: str) -> bytes:  # noqa: A002
-    return _body(
-        "control",
-        {"v": 1, "kind": "control", "from": device, "t": t, "id": id,
-         "entity": entity, "action": action},
-    )
+def control_body(
+    *, device: str, t: int, id: str, entity: str, action: str,  # noqa: A002
+    v: int = 1, value: int | None = None,
+) -> bytes:
+    """A request's canonical bytes. Version 1 carries no value; version 2
+    always carries one."""
+    fields = {"v": v, "kind": "control", "from": device, "t": t, "id": id,
+              "entity": entity, "action": action}
+    if v == 1 and value is None:
+        return _body("control", fields)
+    if v == 2 and value is not None:
+        return _body("control2", {**fields, "value": value})
+    raise ValueError("version 1 carries no value; version 2 always carries one")
 
 
-def answer_body(kind: str, *, to: str, t: int, id: str, **extra: object) -> bytes:  # noqa: A002
+def answer_body(kind: str, *, to: str, t: int, id: str, v: int = 1, **extra: object) -> bytes:  # noqa: A002
+    """An answer's canonical bytes. It carries the `v` of the request it
+    answers; the fields are the same in both versions."""
     if kind not in ("taken", "result", "refused"):
         raise ValueError(kind)
-    return _body(kind, {"v": 1, "kind": kind, "to": to, "t": t, "id": id, **extra})
+    if v not in VERSIONS:
+        raise ValueError(f"no version {v}")
+    return _body(kind, {"v": v, "kind": kind, "to": to, "t": t, "id": id, **extra})
 
 
 def with_sig(body: bytes, sig_b64: bytes) -> bytes:
@@ -253,6 +302,10 @@ class Control:
     sig: bytes
     signed: bytes
     raw: bytes
+    # Version 2 only: the request's version and its value. A version 1
+    # request reads v=1 and no value.
+    v: int = 1
+    value: int | None = None
 
 
 class _Fields(list):
@@ -286,20 +339,37 @@ def parse_control(data: bytes) -> Control | None:
         pairs = json.loads(data.decode("utf-8"), object_pairs_hook=_no_duplicates)
     except (UnicodeDecodeError, ValueError, RecursionError):
         return None
-    if not isinstance(pairs, _Fields) or [k for k, _ in pairs] != list(_FIELDS["control"]):
+    if not isinstance(pairs, _Fields):
         return None
+    names = [k for k, _ in pairs]
     f = dict(pairs)
+    # The field list decides the version, and the version must say so: a
+    # version 1 shape is v 1 and one of the seven actions; a version 2 shape
+    # is v 2, one of the five value actions, and a value inside its bound.
+    if names == list(_FIELDS["control"]):
+        version, value = 1, None
+        if not (_is_int(f["v"]) and f["v"] == 1 and f["action"] in ACTIONS):
+            return None
+    elif names == list(_FIELDS["control2"]):
+        version, value = 2, f["value"]
+        if not (
+            _is_int(f["v"]) and f["v"] == 2
+            and isinstance(f["action"], str) and f["action"] in VALUE_BOUNDS
+            and _is_int(value)
+            and VALUE_BOUNDS[f["action"]][0] <= value <= VALUE_BOUNDS[f["action"]][1]
+        ):
+            return None
+    else:
+        return None
 
     entity, sig = f["entity"], f["sig"]
     if not (
-        _is_int(f["v"]) and f["v"] == 1
-        and f["kind"] == "control"
+        f["kind"] == "control"
         and isinstance(f["from"], str) and _DEVICE_RE.match(f["from"])
         and _is_int(f["t"]) and 10**12 <= f["t"] < 10**13
         and isinstance(f["id"], str) and _ID_RE.match(f["id"])
         and isinstance(entity, str) and _ENTITY_RE.match(entity)
         and 3 <= len(entity.encode("utf-8")) <= MAX_ENTITY_BYTES
-        and f["action"] in ACTIONS
         and isinstance(sig, str) and _SIG_RE.match(sig)
     ):
         return None
@@ -310,12 +380,15 @@ def parse_control(data: bytes) -> Control | None:
     if len(raw_sig) != 256 or base64.b64encode(raw_sig).decode("ascii") != sig:
         return None
 
-    body = control_body(device=f["from"], t=f["t"], id=f["id"], entity=entity, action=f["action"])
+    body = control_body(
+        device=f["from"], t=f["t"], id=f["id"], entity=entity, action=f["action"],
+        v=version, value=value,
+    )
     if with_sig(body, sig.encode("ascii")) != data:
         return None
     return Control(
         device=f["from"], t=f["t"], id=f["id"], entity=entity, action=f["action"],
-        sig=raw_sig, signed=LABEL + body, raw=data,
+        sig=raw_sig, signed=LABEL + body, raw=data, v=version, value=value,
     )
 
 
@@ -462,6 +535,18 @@ Act = Callable[[str, str, str, float], Awaitable[tuple[str, str]]]
 Recheck = Callable[[str], Awaitable["DeviceRecord | None"]]
 
 
+class ValueDoor(Protocol):
+    """The gate's door to values (values.Values on a real Home Assistant).
+
+    `fits` is step 9 for a version 2 request: whether the thing, as it is in
+    Home Assistant now, can take the action. `act` is step 10: do it, watch
+    it, and say `changed`, `not_changed`, `at_top` or `at_bottom`."""
+
+    def fits(self, entity: str, kind: str, action: str, value: int) -> bool: ...
+    async def act(self, entity: str, kind: str, action: str, value: int,
+                  limit_s: float) -> tuple[str, str]: ...
+
+
 class Gate:
     """Judges each datagram in a fixed order and stops at the first failure.
 
@@ -469,7 +554,8 @@ class Gate:
     memory, never acted on twice); 4. the signature; 5. starting; 6. the clock,
     never backwards; 7. shared; 8. on this device's list (read once more from
     the account before it is refused, see LIST_RECHECK_EVERY_S); 9. the action
-    fits the kind; 10. take it, act, watch, answer.
+    fits the kind (version 2: the thing, as it is now, can take the value);
+    10. take it, act, watch, answer, with the request's own `v`.
 
     Nothing before step 4 does any public-key work, and nothing is ever
     answered for a request whose signature did not verify.
@@ -488,6 +574,7 @@ class Gate:
         limit_ms: int = CONTROL_LIMIT_MS,
         log: logging.Logger = _LOGGER,
         recheck: Recheck | None = None,
+        values: ValueDoor | None = None,
     ) -> None:
         if not 1000 <= limit_ms <= 30000:
             raise ValueError("limit_ms must be 1000 to 30000")
@@ -500,6 +587,9 @@ class Gate:
         self._sleep = sleep
         self._limit_ms = limit_ms
         self._log = log
+        # Version 2's door. Without one, every value request is refused
+        # `action`: this gate cannot do it.
+        self._values = values
         self._started = mono()
         # Known by (device, id): one device's id never shadows another's.
         self._memory: OrderedDict[tuple[str, str], _Remembered] = OrderedDict()
@@ -540,7 +630,16 @@ class Gate:
     # Answers ---------------------------------------------------------------
 
     def _answer(self, kind: str, req: Control, **extra: object) -> bytes:
-        return sign_answer(self._key, kind, to=req.device, t=self._wall_ms(), id=req.id, **extra)
+        # An answer carries the `v` of the request it answers.
+        return sign_answer(
+            self._key, kind, to=req.device, t=self._wall_ms(), id=req.id, v=req.v, **extra
+        )
+
+    @staticmethod
+    def _asked(req: Control) -> str:
+        """What was asked, for the log: the action, and for version 2 its
+        value. Never a name or an address."""
+        return req.action if req.v == 1 else f"{req.action} {req.value}"
 
     def _refuse(self, req: Control, why: str, addr: tuple, now: float) -> None:
         answer = self._answer("refused", req, why=why)
@@ -548,8 +647,18 @@ class Gate:
             self._remember(req, answer, now)
         self._send(answer, addr)
         self._log.info(
-            "home control: %s asked %s %s: refused (%s)", req.device, req.action, req.entity, why
+            "home control: %s asked %s %s: refused (%s)", req.device, self._asked(req), req.entity, why
         )
+
+    def _value_fits(self, req: Control, kind: str) -> bool:
+        """Step 9 for version 2: judged from what the thing is now."""
+        if self._values is None:
+            return False
+        try:
+            return bool(self._values.fits(req.entity, kind, req.action, req.value))
+        except Exception as err:  # noqa: BLE001 - a thing that cannot be read cannot take it
+            self._log.debug("home control: %s could not be judged for %s (%r)", req.entity, req.action, err)
+            return False
 
     async def _read_again(self, req: Control, now: float) -> DeviceRecord | None:
         """The device's record as the account has it NOW, or None when it was
@@ -667,7 +776,11 @@ class Gate:
             )
 
         kind = req.entity.split(".", 1)[0]                             # 9. the action fits
-        if service_for(kind, req.action) is None:
+        if req.v == 1:
+            fitting = service_for(kind, req.action) is not None
+        else:
+            fitting = self._value_fits(req, kind)
+        if not fitting:
             self._refuse(req, "action", addr, now)
             return
 
@@ -678,13 +791,19 @@ class Gate:
         self._remember(req, taken, now)
         self._send(taken, addr)
 
+        limit_s = self._limit_ms / 1000
         try:
-            outcome, detail = await self._act(req.entity, kind, req.action, self._limit_ms / 1000)
+            if req.v == 1:
+                outcome, detail = await self._act(req.entity, kind, req.action, limit_s)
+            else:
+                outcome, detail = await self._values.act(
+                    req.entity, kind, req.action, req.value, limit_s
+                )
         except Exception as err:  # noqa: BLE001
             outcome, detail = "not_changed", f"error: {err}"
         finally:
             self._acting.discard(key)
-        if outcome not in OUTCOMES:
+        if outcome not in (OUTCOMES if req.v == 1 else OUTCOMES_V2):
             outcome, detail = "not_changed", f"no outcome ({outcome})"
 
         result = self._answer("result", req, outcome=outcome)
@@ -692,7 +811,7 @@ class Gate:
         # from when the request first came.
         self._remember(req, result, now)
         self._log.info(
-            "home control: %s asked %s %s: %s (%s)", req.device, req.action, req.entity, outcome, detail
+            "home control: %s asked %s %s: %s (%s)", req.device, self._asked(req), req.entity, outcome, detail
         )
 
         sent_at = 0
