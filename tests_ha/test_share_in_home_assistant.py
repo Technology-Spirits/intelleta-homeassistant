@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import base64
+import json
+from pathlib import Path
 from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
@@ -287,7 +289,10 @@ async def test_the_set_is_sent_once_then_only_on_a_change(hass: HomeAssistant):
         body = cloud.sent[0]
         assert body["gate"]["addr"] == "192.168.1.10"
         assert body["gate"]["port"] == 41846
-        assert body["integration_version"] == "0.3.3"
+        # The manifest is the one place the version is written (this line
+        # named 0.3.3 until 0.4.1: these tests are not run in CI).
+        manifest = Path(share.__file__).with_name("manifest.json")
+        assert body["integration_version"] == json.loads(manifest.read_text())["version"]
         assert body["things"] == [
             {"entity": "light.living_lamp", "name": "Living lamp", "kind": "light", "room": None}
         ]
