@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import base64
+import json
+from pathlib import Path
 from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
@@ -160,6 +162,7 @@ async def test_a_whole_device_is_shared_as_one_thing_with_the_name_of_the_device
             "entity": sharing.whole_device_entity(device.id),
             "name": "Kitchen Lights",
             "room": "Kitchen",
+            "kind": "switch",
         }
     ]
 
@@ -286,7 +289,10 @@ async def test_the_set_is_sent_once_then_only_on_a_change(hass: HomeAssistant):
         body = cloud.sent[0]
         assert body["gate"]["addr"] == "192.168.1.10"
         assert body["gate"]["port"] == 41846
-        assert body["integration_version"] == "0.3.3"
+        # The manifest is the one place the version is written (this line
+        # named 0.3.3 until 0.4.1: these tests are not run in CI).
+        manifest = Path(share.__file__).with_name("manifest.json")
+        assert body["integration_version"] == json.loads(manifest.read_text())["version"]
         assert body["things"] == [
             {"entity": "light.living_lamp", "name": "Living lamp", "kind": "light", "room": None}
         ]
@@ -419,3 +425,25 @@ async def test_a_body_the_account_refuses_is_not_sent_every_minute(hass: HomeAss
                 await publisher.async_check()
         assert cloud.asked == 1
     assert "gate.addr" in caplog.text
+
+
+async def test_a_whole_device_that_holds_a_light_is_shared_as_a_light(hass: HomeAssistant):
+    """0.4.1: its id still starts `switch.`, so the account keeps the pick;
+    its kind is `light`, so its lights can be dimmed."""
+    entry = _entry(hass)
+    device, members = _wall_switch(hass, entry, name="Drawing Lamp", gangs=1)
+    lamp = er.async_get(hass).async_get_or_create(
+        "light", "test", "drawing-lamp-light", device_id=device.id,
+        suggested_object_id="drawing_lamp",
+    )
+    hass.states.async_set(lamp.entity_id, "on", {"supported_color_modes": ["brightness"]})
+
+    [thing] = share.collect_whole_things(hass, [device.id])
+    assert thing["entity"] == sharing.whole_device_entity(device.id)
+    assert thing["entity"].startswith("switch.")
+    assert thing["kind"] == "light"
+    body = sharing.build_shared_body(
+        integration_version="0.4.1", gate_addr="192.168.1.10",
+        gate_port=sharing.GATE_UDP_PORT, gate_pubkey="A" * 392, things=[thing],
+    )
+    assert [(t["entity"], t["kind"]) for t in body["things"]] == [(thing["entity"], "light")]

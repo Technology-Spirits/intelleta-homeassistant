@@ -516,3 +516,28 @@ async def test_the_gate_asks_the_devices_own_account_and_judges_the_new_list(has
     # A device no account here holds is not asked about.
     assert await rx.read_again("aqm-FFFFFFFFFFFF") is None
     assert coordinator.asked == 1
+
+
+async def test_a_whole_device_judged_as_a_light_is_still_switched_member_by_member(
+    hass: HomeAssistant,
+):
+    """0.4.1: a whole device that holds a light is the kind `light` to the
+    gate. On and off still go to every light AND every switch on it."""
+    calls: list = []
+    _switching(hass, "switch", "turn_on", "on", calls)
+    _switching(hass, "light", "turn_on", "on", calls)
+    _, members, whole = _wall_switch(hass, kinds=("light", "switch", "light"))
+    home = receiver.HassHome(hass)
+    assert home.kind(whole) == "light"
+    assert home.members(whole) == sorted(members)
+    assert home.kind(members[0]) == "light"
+    assert home.members(members[0]) is None
+
+    outcome, _ = await gate.act_on(home, whole, home.kind(whole), "on", 2)
+    assert outcome == "changed"
+    assert [hass.states.get(m).state for m in members] == ["on"] * 3
+
+
+async def test_a_whole_device_of_switches_only_stays_a_switch(hass: HomeAssistant):
+    _, _, whole = _wall_switch(hass)
+    assert receiver.HassHome(hass).kind(whole) == "switch"

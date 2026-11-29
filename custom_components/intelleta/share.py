@@ -163,7 +163,7 @@ def whole_members(hass: HomeAssistant, device_id: str) -> list[str]:
 
 def collect_whole_things(hass: HomeAssistant, device_ids: list[str]) -> list[dict]:
     """Each picked whole device as ONE thing: its made-up id, the device's
-    own name and its room.
+    own name, its room, and its kind (`sharing.whole_kind`).
 
     A device that no longer exists, has no name, or holds no light or switch
     is left out, so it leaves the account.
@@ -178,10 +178,15 @@ def collect_whole_things(hass: HomeAssistant, device_ids: list[str]) -> list[dic
         if device is None:
             continue
         name = device.name_by_user or device.name
-        if not name or not whole_members(hass, device_id):
+        members = whole_members(hass, device_id)
+        if not name or not members:
             continue
         area = areas.async_get_area(device.area_id) if device.area_id else None
-        things.append({"entity": entity, "name": name, "room": area.name if area else None})
+        things.append({
+            "entity": entity, "name": name, "room": area.name if area else None,
+            # A light when it holds one, so its lights can be dimmed (0.4.1).
+            "kind": sharing.whole_kind(members),
+        })
     return things
 
 

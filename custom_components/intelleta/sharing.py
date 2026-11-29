@@ -55,9 +55,16 @@ SHAREABLE_KINDS: tuple[str, ...] = (
 # it like any other thing. Only this integration knows it stands for several
 # (receiver.py turns it back into its members when a request arrives).
 #
-# ⛔ ALWAYS THE KIND `switch`, whatever is on the device. The account keeps a
-# pick by the id, and an id that changed with what the device holds would drop
-# the pick. On and off are the only things a whole device is asked to do.
+# ⛔ THE ID ALWAYS STARTS `switch.`, whatever is on the device. The account
+# keeps a pick by the id, and an id that changed with what the device holds
+# would drop the pick.
+#
+# The KIND it is reported and judged as is another matter (0.4.1, the owner,
+# 2026-11-29: a lamp shared as a whole device "is not controlling dimming,
+# only acting as a switch"): a whole device that holds at least one light is
+# a `light` (`whole_kind`), so a level, a colour or a step can be asked of
+# it; one that holds only switches stays a `switch`. On and off go to every
+# member either way.
 WHOLE_DEVICE_KIND = "switch"
 WHOLE_DEVICE_MEMBER_KINDS: tuple[str, ...] = ("light", "switch")
 _WHOLE_PREFIX = f"{WHOLE_DEVICE_KIND}.intelleta_whole_"
@@ -67,6 +74,12 @@ _DEVICE_ID_RE = re.compile(r"^[a-z0-9]+\Z")
 # cannot be read). It is neither on nor off, so it never counts as done.
 WHOLE_MIXED = "mixed"
 _NO_STATE = (None, "unavailable", "unknown")
+
+
+def whole_kind(members: Iterable[str]) -> str:
+    """The kind a whole device is reported and judged as: `light` when at
+    least one of its members is a light, else `switch`."""
+    return "light" if any(m.startswith("light.") for m in members) else WHOLE_DEVICE_KIND
 
 
 def whole_device_entity(device_id: object) -> str | None:
@@ -213,6 +226,14 @@ def shareable(entity: str, name: object) -> bool:
     )
 
 
+def _kind_for(entity: str, said: object) -> str:
+    """An ordinary thing's kind is its domain. A whole device's is what it
+    was said to be when that is one a whole device can be."""
+    if whole_device_id(entity) is not None and said in ("light", WHOLE_DEVICE_KIND):
+        return str(said)
+    return entity.split(".", 1)[0]
+
+
 def build_shared_body(
     *,
     integration_version: str,
@@ -225,8 +246,10 @@ def build_shared_body(
 
     `things` are plain dicts with `entity`, `name` and `room` (anything else in
     them is ignored, so nothing extra can leave by accident). The kind is the
-    entity's own domain. The result is sorted by entity, so the same set always
-    makes the same body and an unchanged set compares equal.
+    entity's own domain; only a whole device may say its own (`kind`: `light`
+    or `switch`, see `whole_kind`), because its id says `switch` whatever it
+    holds. The result is sorted by entity, so the same set always makes the
+    same body and an unchanged set compares equal.
     """
     chosen: dict[str, dict] = {}
     for raw in things:
@@ -237,7 +260,7 @@ def build_shared_body(
         chosen[entity] = {
             "entity": entity,
             "name": name,
-            "kind": entity.split(".", 1)[0],
+            "kind": _kind_for(entity, raw.get("kind")),
             "room": _room(raw.get("room")),
         }
 

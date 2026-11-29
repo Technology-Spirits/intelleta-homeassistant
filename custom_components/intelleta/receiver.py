@@ -63,6 +63,18 @@ class HassHome:
         device_id = sharing.whole_device_id(entity)
         return None if device_id is None else whole_members(self._hass, device_id)
 
+    def members(self, entity: str) -> list[str] | None:
+        """For values.py: the lights and switches a whole device stands for
+        now; None for an ordinary thing."""
+        return self._members(entity)
+
+    def kind(self, entity: str) -> str:
+        """The kind the gate judges a thing as: its domain, and for a whole
+        device `light` when it holds a light now (`sharing.whole_kind`), the
+        same rule the account was told by."""
+        members = self._members(entity)
+        return entity.split(".", 1)[0] if members is None else sharing.whole_kind(members)
+
     def _one_state(self, entity: str) -> str | None:
         state = self._hass.states.get(entity)
         return state.state if state is not None else None
@@ -76,8 +88,8 @@ class HassHome:
     def attributes(self, entity: str) -> dict | None:
         """The thing's attributes now (its features, brightness, position,
         volume, target...), for a version 2 request. None for a thing Home
-        Assistant does not have, and for a whole device: it is a switch to
-        the gate and takes no value."""
+        Assistant does not have, and for a whole device: it has none of its
+        own, and a value is asked of each of its lights (values.Values)."""
         if self._members(entity) is not None:
             return None
         state = self._hass.states.get(entity)
@@ -153,7 +165,7 @@ class GateReceiver:
 
         self._gate = gate.Gate(
             key, lookup=self.lookup, act=act, send=self._send, recheck=self.read_again,
-            values=values.Values(home),
+            values=values.Values(home), kind_of=home.kind,
         )
         self._entries: dict[str, tuple[ConfigEntry, object]] = {}
         self._transport: asyncio.DatagramTransport | None = None
