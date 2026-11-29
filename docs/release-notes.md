@@ -7,8 +7,6 @@ in `maintaining.md`.
 
 ## v0.4.1
 
-*Draft: not yet approved, and not published.*
-
 A whole device you share can now be dimmed when it has a light on it. Ask
 for a level, a colour, or "a little brighter", and Andy sets every light on
 that device. Before, a whole device could only be switched on and off.
