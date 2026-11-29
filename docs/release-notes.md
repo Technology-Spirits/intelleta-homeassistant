@@ -7,8 +7,6 @@ in `maintaining.md`.
 
 ## v0.4.0
 
-*Draft: not yet through the words review, and not published.*
-
 Andy can now set things you share, not only switch them on and off: how bright
 a light is and its colour, how fast a fan runs, how far a blind is open, the
 temperature on a thermostat, and the volume of a TV or speaker. He can also
