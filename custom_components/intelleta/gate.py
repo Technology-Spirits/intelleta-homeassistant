@@ -123,8 +123,35 @@ LABEL = b"aqm-home-control/1\n"
 ACTIONS = ("on", "off", "open", "close", "lock", "unlock", "run")
 OUTCOMES = ("changed", "not_changed")
 
+# ── Version 2: a request that carries a value ──────────────────────────────
+#
+# One more field, `value` (an integer, always present, between `action` and
+# `sig`), and five actions only version 2 carries. ⛔ The seven version 1
+# actions are ALWAYS sent as version 1, so every gate ever shipped still
+# switches: a version 2 request naming one of them is not a legal message and
+# is dropped like any datagram out of shape. Each action's value has its own
+# bound, read and refused, never clipped:
+#   level  0..100   a percent: brightness, fan speed, cover position, volume
+#   up     0        one step up, judged from the thing's present value
+#   down   0        one step down
+#   temp   0..1000  a thermostat's target, in tenths of a degree
+#   color  1..12    a colour, by its number in the contract's table
+# An answer carries the `v` of the request it answers. A version 2 result may
+# also say `at_top` or `at_bottom`. Canonical form and signing are unchanged.
+VALUE_BOUNDS: dict[str, tuple[int, int]] = {
+    "level": (0, 100),
+    "up": (0, 0),
+    "down": (0, 0),
+    "temp": (0, 1000),
+    "color": (1, 12),
+}
+ACTIONS_V2 = tuple(VALUE_BOUNDS)
+OUTCOMES_V2 = ("changed", "not_changed", "at_top", "at_bottom")
+VERSIONS = (1, 2)
+
 _FIELDS = {
     "control": ("v", "kind", "from", "t", "id", "entity", "action", "sig"),
+    "control2": ("v", "kind", "from", "t", "id", "entity", "action", "value", "sig"),
     "taken": ("v", "kind", "to", "t", "id", "limit_ms", "sig"),
     "result": ("v", "kind", "to", "t", "id", "outcome", "sig"),
     "refused": ("v", "kind", "to", "t", "id", "why", "sig"),
@@ -144,6 +171,11 @@ _PSS = padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=32)
 KEY_BITS = 2048
 MAX_PUBKEY_CHARS = 392
 MAX_ENTITY_BYTES = 96
+
+# The largest legal version 2 request: a 96-byte entity, a 5-letter action and
+# a 4-digit value (temp 1000), or a 3-digit one with level and color. Version
+# 1's largest is 587 bytes; one more field costs 11 bytes.
+LARGEST_CONTROL_V2 = 598
 
 
 # ── The wire: canonical form and signatures ────────────────────────────────
@@ -174,18 +206,29 @@ def _body(kind: str, values: dict) -> bytes:
     )
 
 
-def control_body(*, device: str, t: int, id: str, entity: str, action: str) -> bytes:  # noqa: A002
-    return _body(
-        "control",
-        {"v": 1, "kind": "control", "from": device, "t": t, "id": id,
-         "entity": entity, "action": action},
-    )
+def control_body(
+    *, device: str, t: int, id: str, entity: str, action: str,  # noqa: A002
+    v: int = 1, value: int | None = None,
+) -> bytes:
+    """A request's canonical bytes. Version 1 carries no value; version 2
+    always carries one."""
+    fields = {"v": v, "kind": "control", "from": device, "t": t, "id": id,
+              "entity": entity, "action": action}
+    if v == 1 and value is None:
+        return _body("control", fields)
+    if v == 2 and value is not None:
+        return _body("control2", {**fields, "value": value})
+    raise ValueError("version 1 carries no value; version 2 always carries one")
 
 
-def answer_body(kind: str, *, to: str, t: int, id: str, **extra: object) -> bytes:  # noqa: A002
+def answer_body(kind: str, *, to: str, t: int, id: str, v: int = 1, **extra: object) -> bytes:  # noqa: A002
+    """An answer's canonical bytes. It carries the `v` of the request it
+    answers; the fields are the same in both versions."""
     if kind not in ("taken", "result", "refused"):
         raise ValueError(kind)
-    return _body(kind, {"v": 1, "kind": kind, "to": to, "t": t, "id": id, **extra})
+    if v not in VERSIONS:
+        raise ValueError(f"no version {v}")
+    return _body(kind, {"v": v, "kind": kind, "to": to, "t": t, "id": id, **extra})
 
 
 def with_sig(body: bytes, sig_b64: bytes) -> bytes:
@@ -253,6 +296,10 @@ class Control:
     sig: bytes
     signed: bytes
     raw: bytes
+    # Version 2 only: the request's version and its value. A version 1
+    # request reads v=1 and no value.
+    v: int = 1
+    value: int | None = None
 
 
 class _Fields(list):
@@ -286,20 +333,37 @@ def parse_control(data: bytes) -> Control | None:
         pairs = json.loads(data.decode("utf-8"), object_pairs_hook=_no_duplicates)
     except (UnicodeDecodeError, ValueError, RecursionError):
         return None
-    if not isinstance(pairs, _Fields) or [k for k, _ in pairs] != list(_FIELDS["control"]):
+    if not isinstance(pairs, _Fields):
         return None
+    names = [k for k, _ in pairs]
     f = dict(pairs)
+    # The field list decides the version, and the version must say so: a
+    # version 1 shape is v 1 and one of the seven actions; a version 2 shape
+    # is v 2, one of the five value actions, and a value inside its bound.
+    if names == list(_FIELDS["control"]):
+        version, value = 1, None
+        if not (_is_int(f["v"]) and f["v"] == 1 and f["action"] in ACTIONS):
+            return None
+    elif names == list(_FIELDS["control2"]):
+        version, value = 2, f["value"]
+        if not (
+            _is_int(f["v"]) and f["v"] == 2
+            and isinstance(f["action"], str) and f["action"] in VALUE_BOUNDS
+            and _is_int(value)
+            and VALUE_BOUNDS[f["action"]][0] <= value <= VALUE_BOUNDS[f["action"]][1]
+        ):
+            return None
+    else:
+        return None
 
     entity, sig = f["entity"], f["sig"]
     if not (
-        _is_int(f["v"]) and f["v"] == 1
-        and f["kind"] == "control"
+        f["kind"] == "control"
         and isinstance(f["from"], str) and _DEVICE_RE.match(f["from"])
         and _is_int(f["t"]) and 10**12 <= f["t"] < 10**13
         and isinstance(f["id"], str) and _ID_RE.match(f["id"])
         and isinstance(entity, str) and _ENTITY_RE.match(entity)
         and 3 <= len(entity.encode("utf-8")) <= MAX_ENTITY_BYTES
-        and f["action"] in ACTIONS
         and isinstance(sig, str) and _SIG_RE.match(sig)
     ):
         return None
@@ -310,12 +374,15 @@ def parse_control(data: bytes) -> Control | None:
     if len(raw_sig) != 256 or base64.b64encode(raw_sig).decode("ascii") != sig:
         return None
 
-    body = control_body(device=f["from"], t=f["t"], id=f["id"], entity=entity, action=f["action"])
+    body = control_body(
+        device=f["from"], t=f["t"], id=f["id"], entity=entity, action=f["action"],
+        v=version, value=value,
+    )
     if with_sig(body, sig.encode("ascii")) != data:
         return None
     return Control(
         device=f["from"], t=f["t"], id=f["id"], entity=entity, action=f["action"],
-        sig=raw_sig, signed=LABEL + body, raw=data,
+        sig=raw_sig, signed=LABEL + body, raw=data, v=version, value=value,
     )
 
 
