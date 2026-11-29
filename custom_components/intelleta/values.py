@@ -19,7 +19,8 @@ The table, from the contract (home control, version 2):
                  0 = off. cover: position, 100 = fully open. media_player:
                  volume percent.
   up/down        light +-20, never down to off (floor 1). fan: one of the
-                 fan's own steps (25 where it names none), never down to off.
+                 fan's own steps (25 where it names none, or where its
+                 own step is finer than 10), never down to off.
                  cover +-20 (up = more open). media_player +-10. climate +-1
                  degree. Already at the end: at_top / at_bottom at once,
                  nothing called.
@@ -95,6 +96,9 @@ WHITES_K: dict[int, int] = {
 LIGHT_STEP = 20
 LIGHT_FLOOR = 1  # never down to off
 FAN_DEFAULT_STEP = 25.0
+# A fan's own step finer than this is not a step a person can hear: up and down
+# then move by FAN_DEFAULT_STEP.
+FAN_FINE_STEP = 10.0
 COVER_STEP = 20
 PLAYER_STEP = 10
 CLIMATE_STEP = 1.0
@@ -320,18 +324,22 @@ def _plan(kind: str, action: str, value: int, state: str | None, attrs: Mapping)
             return _Call("fan", "set_percentage", {"percentage": value},
                          _on_and(_within(_fan_pct, value, slack)), "changed", f"speed {value}")
         start = present if present is not None else 0.0
-        speeds = max(1, round(100 / step))
-        at = start / step
+        # A fan that names no speeds reports a step of 1 (100 speeds): "a little
+        # faster" must still be heard, so a step finer than FAN_FINE_STEP moves
+        # by the default instead (the reader's N-4, 2026-11-29).
+        move = step if step >= FAN_FINE_STEP else FAN_DEFAULT_STEP
+        speeds = max(1, round(100 / move))
+        at = start / move
         if abs(at - round(at)) < 0.1:
             at = float(round(at))
         if up:
             if at >= speeds:
                 return _Now("at_top", f"already {int(start)}")
-            new = min(100, round((math.floor(at) + 1) * step))
+            new = min(100, round((math.floor(at) + 1) * move))
         else:
             if at <= 1:
                 return _Now("at_bottom", f"already {int(start)}")
-            new = max(round(step), round((math.ceil(at) - 1) * step))
+            new = max(round(move), round((math.ceil(at) - 1) * move))
         return _Call("fan", "set_percentage", {"percentage": new},
                      _on_and(_moved(_fan_pct, start, up)), "changed", f"speed {int(start)} to {new}")
 

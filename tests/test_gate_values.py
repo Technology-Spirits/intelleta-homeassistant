@@ -305,6 +305,29 @@ def test_a_fan_that_names_no_step_moves_25():
     assert home.calls[0][3] == {"percentage": 75}
 
 
+def test_a_fan_with_steps_of_one_percent_moves_25_not_1():
+    # The reader's N-4: Home Assistant reports percentage_step 1 for a fan that names no speeds.
+    fine = {"supported_features": FAN_SET_SPEED, "percentage": 50, "percentage_step": 1}
+    home = FakeHome("fan.ceiling", "on", fine, effect=_fan_effect)
+    assert act(home, "up", 0)[0] == "changed"
+    assert home.calls[0][3] == {"percentage": 75}
+    home = FakeHome("fan.ceiling", "on", fine, effect=_fan_effect)
+    assert act(home, "down", 0)[0] == "changed"
+    assert home.calls[0][3] == {"percentage": 25}
+    home = FakeHome("fan.ceiling", "on", {**fine, "percentage": 100}, effect=_fan_effect)
+    assert act(home, "up", 0)[0] == "at_top"
+    home = FakeHome("fan.ceiling", "on", {**fine, "percentage": 20}, effect=_fan_effect)
+    assert act(home, "down", 0)[0] == "at_bottom"
+    assert home.calls == []
+
+
+def test_a_fan_with_ten_speeds_still_moves_one_of_its_own():
+    home = FakeHome("fan.ceiling", "on", {"supported_features": FAN_SET_SPEED, "percentage": 50, "percentage_step": 10},
+                    effect=_fan_effect)
+    assert act(home, "up", 0)[0] == "changed"
+    assert home.calls[0][3] == {"percentage": 60}
+
+
 def test_a_fan_down_never_goes_to_off():
     home = FakeHome("fan.ceiling", "on", {**FAN, "percentage": 25}, effect=_fan_effect)
     assert act(home, "down", 0)[0] == "at_bottom"
