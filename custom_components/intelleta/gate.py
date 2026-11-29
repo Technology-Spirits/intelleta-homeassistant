@@ -27,6 +27,12 @@ Both are RSASSA-PSS, SHA-256, MGF1 SHA-256, 32-byte salt, over the label
 `aqm-home-control/1` and a line feed, then the message's bytes up to its
 signature field, closed with `}`.
 
+Version 2 of the request carries a value (a light's level or colour, a fan's
+speed, a blind's position, a thermostat's target, a player's volume, or a step
+up or down). It is judged by the same checks in the same order; at step 9 and
+10 the gate asks its values door (values.py) instead of the table below.
+Version 1 is unchanged, byte for byte.
+
 ⚠ THIS MODULE IMPORTS NOTHING OF HOME ASSISTANT, so every rule here is tested
 on any machine. `receiver.py` binds the UDP port and is the adapter between
 this and Home Assistant's states and services.
@@ -529,6 +535,18 @@ Act = Callable[[str, str, str, float], Awaitable[tuple[str, str]]]
 Recheck = Callable[[str], Awaitable["DeviceRecord | None"]]
 
 
+class ValueDoor(Protocol):
+    """The gate's door to values (values.Values on a real Home Assistant).
+
+    `fits` is step 9 for a version 2 request: whether the thing, as it is in
+    Home Assistant now, can take the action. `act` is step 10: do it, watch
+    it, and say `changed`, `not_changed`, `at_top` or `at_bottom`."""
+
+    def fits(self, entity: str, kind: str, action: str, value: int) -> bool: ...
+    async def act(self, entity: str, kind: str, action: str, value: int,
+                  limit_s: float) -> tuple[str, str]: ...
+
+
 class Gate:
     """Judges each datagram in a fixed order and stops at the first failure.
 
@@ -536,7 +554,8 @@ class Gate:
     memory, never acted on twice); 4. the signature; 5. starting; 6. the clock,
     never backwards; 7. shared; 8. on this device's list (read once more from
     the account before it is refused, see LIST_RECHECK_EVERY_S); 9. the action
-    fits the kind; 10. take it, act, watch, answer.
+    fits the kind (version 2: the thing, as it is now, can take the value);
+    10. take it, act, watch, answer, with the request's own `v`.
 
     Nothing before step 4 does any public-key work, and nothing is ever
     answered for a request whose signature did not verify.
@@ -555,6 +574,7 @@ class Gate:
         limit_ms: int = CONTROL_LIMIT_MS,
         log: logging.Logger = _LOGGER,
         recheck: Recheck | None = None,
+        values: ValueDoor | None = None,
     ) -> None:
         if not 1000 <= limit_ms <= 30000:
             raise ValueError("limit_ms must be 1000 to 30000")
@@ -567,6 +587,9 @@ class Gate:
         self._sleep = sleep
         self._limit_ms = limit_ms
         self._log = log
+        # Version 2's door. Without one, every value request is refused
+        # `action`: this gate cannot do it.
+        self._values = values
         self._started = mono()
         # Known by (device, id): one device's id never shadows another's.
         self._memory: OrderedDict[tuple[str, str], _Remembered] = OrderedDict()
@@ -607,7 +630,16 @@ class Gate:
     # Answers ---------------------------------------------------------------
 
     def _answer(self, kind: str, req: Control, **extra: object) -> bytes:
-        return sign_answer(self._key, kind, to=req.device, t=self._wall_ms(), id=req.id, **extra)
+        # An answer carries the `v` of the request it answers.
+        return sign_answer(
+            self._key, kind, to=req.device, t=self._wall_ms(), id=req.id, v=req.v, **extra
+        )
+
+    @staticmethod
+    def _asked(req: Control) -> str:
+        """What was asked, for the log: the action, and for version 2 its
+        value. Never a name or an address."""
+        return req.action if req.v == 1 else f"{req.action} {req.value}"
 
     def _refuse(self, req: Control, why: str, addr: tuple, now: float) -> None:
         answer = self._answer("refused", req, why=why)
@@ -615,8 +647,18 @@ class Gate:
             self._remember(req, answer, now)
         self._send(answer, addr)
         self._log.info(
-            "home control: %s asked %s %s: refused (%s)", req.device, req.action, req.entity, why
+            "home control: %s asked %s %s: refused (%s)", req.device, self._asked(req), req.entity, why
         )
+
+    def _value_fits(self, req: Control, kind: str) -> bool:
+        """Step 9 for version 2: judged from what the thing is now."""
+        if self._values is None:
+            return False
+        try:
+            return bool(self._values.fits(req.entity, kind, req.action, req.value))
+        except Exception as err:  # noqa: BLE001 - a thing that cannot be read cannot take it
+            self._log.debug("home control: %s could not be judged for %s (%r)", req.entity, req.action, err)
+            return False
 
     async def _read_again(self, req: Control, now: float) -> DeviceRecord | None:
         """The device's record as the account has it NOW, or None when it was
@@ -734,7 +776,11 @@ class Gate:
             )
 
         kind = req.entity.split(".", 1)[0]                             # 9. the action fits
-        if service_for(kind, req.action) is None:
+        if req.v == 1:
+            fitting = service_for(kind, req.action) is not None
+        else:
+            fitting = self._value_fits(req, kind)
+        if not fitting:
             self._refuse(req, "action", addr, now)
             return
 
@@ -745,13 +791,19 @@ class Gate:
         self._remember(req, taken, now)
         self._send(taken, addr)
 
+        limit_s = self._limit_ms / 1000
         try:
-            outcome, detail = await self._act(req.entity, kind, req.action, self._limit_ms / 1000)
+            if req.v == 1:
+                outcome, detail = await self._act(req.entity, kind, req.action, limit_s)
+            else:
+                outcome, detail = await self._values.act(
+                    req.entity, kind, req.action, req.value, limit_s
+                )
         except Exception as err:  # noqa: BLE001
             outcome, detail = "not_changed", f"error: {err}"
         finally:
             self._acting.discard(key)
-        if outcome not in OUTCOMES:
+        if outcome not in (OUTCOMES if req.v == 1 else OUTCOMES_V2):
             outcome, detail = "not_changed", f"no outcome ({outcome})"
 
         result = self._answer("result", req, outcome=outcome)
@@ -759,7 +811,7 @@ class Gate:
         # from when the request first came.
         self._remember(req, result, now)
         self._log.info(
-            "home control: %s asked %s %s: %s (%s)", req.device, req.action, req.entity, outcome, detail
+            "home control: %s asked %s %s: %s (%s)", req.device, self._asked(req), req.entity, outcome, detail
         )
 
         sent_at = 0
