@@ -575,6 +575,7 @@ class Gate:
         log: logging.Logger = _LOGGER,
         recheck: Recheck | None = None,
         values: ValueDoor | None = None,
+        kind_of: Callable[[str], str] | None = None,
     ) -> None:
         if not 1000 <= limit_ms <= 30000:
             raise ValueError("limit_ms must be 1000 to 30000")
@@ -590,6 +591,10 @@ class Gate:
         # Version 2's door. Without one, every value request is refused
         # `action`: this gate cannot do it.
         self._values = values
+        # What kind a thing is. The part of its id before the dot, unless the
+        # home says otherwise: a whole device's id says `switch` whatever it
+        # holds, and one that holds a light is judged as a light (0.4.1).
+        self._kind_of = kind_of
         self._started = mono()
         # Known by (device, id): one device's id never shadows another's.
         self._memory: OrderedDict[tuple[str, str], _Remembered] = OrderedDict()
@@ -649,6 +654,17 @@ class Gate:
         self._log.info(
             "home control: %s asked %s %s: refused (%s)", req.device, self._asked(req), req.entity, why
         )
+
+    def _kind(self, entity: str) -> str:
+        own = entity.split(".", 1)[0]
+        if self._kind_of is None:
+            return own
+        try:
+            said = self._kind_of(entity)
+        except Exception as err:  # noqa: BLE001 - a home that cannot say leaves the id's own
+            self._log.debug("home control: the kind of %s could not be read (%r)", entity, err)
+            return own
+        return said if isinstance(said, str) and said in _SERVICES else own
 
     def _value_fits(self, req: Control, kind: str) -> bool:
         """Step 9 for version 2: judged from what the thing is now."""
@@ -775,7 +791,7 @@ class Gate:
                 req.device, req.entity,
             )
 
-        kind = req.entity.split(".", 1)[0]                             # 9. the action fits
+        kind = self._kind(req.entity)                                  # 9. the action fits
         if req.v == 1:
             fitting = service_for(kind, req.action) is not None
         else:

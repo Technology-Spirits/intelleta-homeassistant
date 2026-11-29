@@ -5,6 +5,16 @@ heading is the release's tag and matches `version` in `manifest.json`. Newest
 first. The text is a draft until it has been through the words review described
 in `maintaining.md`.
 
+## v0.4.1
+
+*Draft: not yet approved, and not published.*
+
+A whole device you share can now be dimmed when it has a light on it. Ask
+for a level, a colour, or "a little brighter", and Andy sets every light on
+that device. Before, a whole device could only be switched on and off.
+
+After updating, restart Home Assistant.
+
 ## v0.4.0
 
 Andy can now set things you share, not only switch them on and off: how bright

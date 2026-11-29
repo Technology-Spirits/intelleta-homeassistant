@@ -80,3 +80,70 @@ async def test_a_whole_device_takes_no_value(hass: HomeAssistant):
     home = receiver.HassHome(hass)
     assert home.attributes("switch.intelleta_whole_abc123") is None
     assert not values.Values(home).fits("switch.intelleta_whole_abc123", "switch", "level", 40)
+
+
+# ── a whole device, light by light (0.4.1) ──────────────────────────────────
+
+
+def _lamp_device(hass: HomeAssistant, lights: dict, switches: tuple = ()):
+    """One Home Assistant device holding these lights and switches."""
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.intelleta import sharing
+
+    owner = MockConfigEntry(domain="test")
+    owner.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=owner.entry_id, identifiers={("test", "drawing")}, name="Drawing Lamp"
+    )
+    ids = {}
+    for key, (state, attrs) in lights.items():
+        entry = er.async_get(hass).async_get_or_create(
+            "light", "test", f"drawing-{key}", device_id=device.id, suggested_object_id=f"drawing_{key}"
+        )
+        hass.states.async_set(entry.entity_id, state, attrs)
+        ids[key] = entry.entity_id
+    for key in switches:
+        entry = er.async_get(hass).async_get_or_create(
+            "switch", "test", f"drawing-{key}", device_id=device.id, suggested_object_id=f"drawing_{key}"
+        )
+        hass.states.async_set(entry.entity_id, "on")
+        ids[key] = entry.entity_id
+    return sharing.whole_device_entity(device.id), ids
+
+
+async def test_a_whole_device_is_dimmed_light_by_light(hass: HomeAssistant):
+    calls: list = []
+    _service(hass, "light", "turn_on",
+             lambda s, a, d: ("on", {**a, "brightness": round(d["brightness_pct"] * 255 / 100)}), calls)
+    whole, ids = _lamp_device(
+        hass,
+        {
+            "a": ("on", {"supported_color_modes": ["brightness"], "brightness": 255}),
+            "b": ("off", {"supported_color_modes": ["hs"]}),
+            "plain": ("on", {"supported_color_modes": ["onoff"]}),
+        },
+        switches=("plug",),
+    )
+    home = receiver.HassHome(hass)
+    door = values.Values(home)
+    assert home.kind(whole) == "light"
+    assert door.fits(whole, "light", "level", 40)
+
+    outcome, _ = await door.act(whole, "light", "level", 40, 2)
+    assert outcome == "changed"
+    assert sorted(calls) == [("light", "turn_on", {"brightness_pct": 40})] * 2
+    assert hass.states.get(ids["a"]).attributes["brightness"] == 102
+    assert hass.states.get(ids["b"]).state == "on"
+    # the light that only switches and the plug are as they were
+    assert "brightness" not in hass.states.get(ids["plain"]).attributes
+    assert hass.states.get(ids["plug"]).state == "on"
+
+
+async def test_a_whole_device_with_no_light_that_dims_cannot_take_a_level(hass: HomeAssistant):
+    whole, _ = _lamp_device(hass, {"plain": ("on", {"supported_color_modes": ["onoff"]})}, switches=("plug",))
+    door = values.Values(receiver.HassHome(hass))
+    assert not door.fits(whole, "light", "level", 40)
+    assert not door.fits(whole, "light", "color", 1)

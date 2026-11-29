@@ -463,15 +463,64 @@ async def act_value(
     return plan.outcome, plan.detail
 
 
+def whole_outcome(outcomes: list[str]) -> str:
+    """The one outcome of a whole device, from its lights' outcomes.
+
+    ⛔ "CHANGED" MEANS NONE OF THEM IS AS IT WAS ASKED NOT TO BE: one light
+    that did not get there makes the whole `not_changed`, as with on and off
+    (`sharing.whole_state`). All at the same end: that end. Some moved and
+    some were already at the end: `changed`.
+    """
+    if not outcomes or "not_changed" in outcomes:
+        return "not_changed"
+    return outcomes[0] if len(set(outcomes)) == 1 else "changed"
+
+
 class Values:
     """The gate's door to values on one Home Assistant: `fits` for step 9 of
-    the order of checks, `act` for step 10."""
+    the order of checks, `act` for step 10.
+
+    ⭐ A WHOLE DEVICE (0.4.1) is asked light by light. The home says which
+    lights and switches it stands for (`members`); a level, a colour or a
+    step fits when at least one of its lights can take it, and goes to each
+    light that can. Its switches, and lights that cannot take it, are left
+    as they are. A home that has no `members` has no whole devices.
+    """
 
     def __init__(self, home: Home) -> None:
         self._home = home
 
+    def _lights(self, entity: str) -> list[str] | None:
+        """The lights of a whole device; None for an ordinary thing."""
+        members = getattr(self._home, "members", None)
+        found = members(entity) if callable(members) else None
+        if found is None:
+            return None
+        return [m for m in found if isinstance(m, str) and m.startswith("light.")]
+
+    def _fitting(self, lights: list[str], action: str, value: int) -> list[str]:
+        return [
+            m for m in lights
+            if fits("light", action, value, self._home.state(m), self._home.attributes(m))
+        ]
+
     def fits(self, entity: str, kind: str, action: str, value: int) -> bool:
-        return fits(kind, action, value, self._home.state(entity), self._home.attributes(entity))
+        lights = self._lights(entity)
+        if lights is None:
+            return fits(kind, action, value, self._home.state(entity), self._home.attributes(entity))
+        return kind == "light" and bool(self._fitting(lights, action, value))
 
     async def act(self, entity: str, kind: str, action: str, value: int, limit_s: float) -> tuple[str, str]:
-        return await act_value(self._home, entity, kind, action, value, limit_s)
+        lights = self._lights(entity)
+        if lights is None:
+            return await act_value(self._home, entity, kind, action, value, limit_s)
+        asked = self._fitting(lights, action, value) if kind == "light" else []
+        if not asked:
+            return "not_changed", "no light on it can take this"
+        # Every light is asked, at the same time, each watched for itself.
+        results = await asyncio.gather(
+            *(act_value(self._home, m, "light", action, value, limit_s) for m in asked),
+            return_exceptions=True,
+        )
+        outcomes = [r[0] if isinstance(r, tuple) else "not_changed" for r in results]
+        return whole_outcome(outcomes), f"{len(asked)} light(s): " + ", ".join(outcomes)

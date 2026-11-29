@@ -219,10 +219,22 @@ version 2 vectors, the same bytes the device's own tests use.
 The checks run in the same order. At step 9 the thing, as it is in Home
 Assistant now, must be able to take the action (`values.py`, which imports
 nothing of Home Assistant); else refused, `action`. That covers a kind the
-table does not list (a switch, a lock, a scene, a whole device), a light that
-only switches, a light with no colour, a blind with no position, a fan with no
-speeds, a player that reports no volume and a thermostat with no single
-target.
+table does not list (a switch, a lock, a scene), a light that only switches,
+a light with no colour, a blind with no position, a fan with no speeds, a
+player that reports no volume and a thermostat with no single target.
+
+A whole device (0.4.1). Its id always starts `switch.`, so a pick in the
+account survives whatever the device holds. Its kind is `light` when it holds
+at least one light, else `switch` (`sharing.whole_kind`): that is the kind the
+account is told, and the kind the gate judges by (the gate asks the home,
+`HassHome.kind`, instead of reading the id). On and off go to every light and
+switch on it, as before. A level, a colour or a step fits when at least one
+of its lights can take it, and goes to each light that can, all at once, each
+watched for itself; its switches and the lights that cannot take it are left
+as they are. One light that did not get there makes the whole `not_changed`;
+all at the same end is that end; some moved and some already at the end is
+`changed` (`values.whole_outcome`). Before 0.4.1 a whole device was always a
+`switch`, and a device refused a value for it without asking the gate.
 
 | Action | Value | Kind: what Home Assistant is asked |
 |---|---|---|
